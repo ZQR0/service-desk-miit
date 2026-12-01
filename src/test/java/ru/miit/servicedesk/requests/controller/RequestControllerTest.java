@@ -12,7 +12,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
-import ru.miit.servicedesk.catalog.entity.ServiceCatalogEntity;
+import ru.miit.servicedesk.catalog.dto.CatalogItemDto;
 import ru.miit.servicedesk.catalog.service.CatalogService;
 import ru.miit.servicedesk.requests.DTO.CreateRequestForm;
 import ru.miit.servicedesk.requests.DTO.RequestDetailsDto;
@@ -66,9 +66,10 @@ class RequestControllerTest {
 
     @Test
     void createRequestBuildsPrefilledFormAndReferenceLists() {
-        List<ServiceCatalogEntity> services = List.of(new ServiceCatalogEntity());
+        List<CatalogItemDto> services = List.of(new CatalogItemDto(1L, "Service", null, 24, true));
         List<AudienceEntity> audiences = List.of(new AudienceEntity());
-        when(catalogService.listAll()).thenReturn(services);
+        when(catalogService.find(eq(""), eq(false), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(services));
         when(audienceService.listAll()).thenReturn(audiences);
 
         String view = controller.createRequest(11L, model);
@@ -99,10 +100,11 @@ class RequestControllerTest {
     @Test
     void createReturnsFormAndReloadsReferencesWhenBindingHasErrors() {
         CreateRequestForm form = form();
-        List<ServiceCatalogEntity> services = List.of(new ServiceCatalogEntity());
+        List<CatalogItemDto> services = List.of(new CatalogItemDto(1L, "Service", null, 24, true));
         List<AudienceEntity> audiences = List.of(new AudienceEntity());
         when(bindingResult.hasErrors()).thenReturn(true);
-        when(catalogService.listAll()).thenReturn(services);
+        when(catalogService.find(eq(""), eq(false), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(services));
         when(audienceService.listAll()).thenReturn(audiences);
 
         String view = controller.create(form, bindingResult, model);
@@ -119,7 +121,8 @@ class RequestControllerTest {
         when(bindingResult.hasErrors()).thenReturn(false);
         when(requestService.create(1L, 2L, 3L, "description"))
             .thenThrow(new IllegalArgumentException("Услуга не найдена"));
-        when(catalogService.listAll()).thenReturn(List.of());
+        when(catalogService.find(eq(""), eq(false), any(Pageable.class)))
+                .thenReturn(Page.empty());
         when(audienceService.listAll()).thenReturn(List.of());
 
         String view = controller.create(form, bindingResult, model);

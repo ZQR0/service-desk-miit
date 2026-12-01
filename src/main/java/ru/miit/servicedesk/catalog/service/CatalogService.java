@@ -1,14 +1,14 @@
 package ru.miit.servicedesk.catalog.service;
 
-import ru.miit.servicedesk.catalog.entity.ServiceCatalogEntity;
-
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import ru.miit.servicedesk.catalog.dto.CatalogItemDto;
+import ru.miit.servicedesk.catalog.dto.CatalogItemRequest;
 
 public interface CatalogService {
-
-    List<ServiceCatalogEntity> listAll();
-
-    ServiceCatalogEntity getById(Long id);
-
-    ServiceCatalogEntity create(String nameService, String description, Integer deadline);
+    Page<CatalogItemDto> find(String query, boolean includeInactive, Pageable pageable);
+    CatalogItemDto getById(Long id);
+    CatalogItemDto create(CatalogItemRequest request);
+    CatalogItemDto update(Long id, CatalogItemRequest request);
+    void deactivate(Long id);
 }

@@ -2,53 +2,89 @@ package ru.miit.servicedesk.catalog.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
+import ru.miit.servicedesk.catalog.dto.CatalogItemDto;
+import ru.miit.servicedesk.catalog.dto.CatalogItemRequest;
 import ru.miit.servicedesk.catalog.entity.ServiceCatalogEntity;
+import ru.miit.servicedesk.catalog.mapper.CatalogItemMapper;
 import ru.miit.servicedesk.catalog.repository.ServiceCatalogRepository;
-
-import java.util.List;
+import ru.miit.servicedesk.common.ConflictException;
+import ru.miit.servicedesk.common.NotFoundException;
+import ru.miit.servicedesk.security.CurrentUser;
 
 @Service
+@Transactional(readOnly = true)
 public class CatalogServiceImpl implements CatalogService {
-    ServiceCatalogRepository serviceCatalogRepository;
+    private final ServiceCatalogRepository repository;
+    private final CurrentUser currentUser;
 
-    public CatalogServiceImpl(ServiceCatalogRepository serviceCatalogRepository) {
-        this.serviceCatalogRepository = serviceCatalogRepository;
+    public CatalogServiceImpl(ServiceCatalogRepository repository, CurrentUser currentUser) {
+        this.repository = repository;
+        this.currentUser = currentUser;
+    }
+
+    @Override
+    public Page<CatalogItemDto> find(String query, boolean includeInactive, Pageable pageable) {
+        String normalized = query == null ? "" : query.trim();
+        boolean mayIncludeInactive = includeInactive && "ADMIN".equals(currentUser.role());
+        Page<ServiceCatalogEntity> page = mayIncludeInactive
+                ? repository.findByNameServiceContainingIgnoreCase(normalized, pageable)
+                : repository.findByNameServiceContainingIgnoreCaseAndActiveTrue(normalized, pageable);
+        return page.map(CatalogItemMapper::toDto);
+    }
+
+    @Override
+    public CatalogItemDto getById(Long id) {
+        return CatalogItemMapper.toDto(repository.findByIdAndActiveTrue(id).orElseThrow(() -> notFound(id)));
     }
 
     @Override
     @Transactional
-    public ServiceCatalogEntity create(String nameService, String description, Integer deadline) {
-        String name = nameService == null ? "" : nameService.trim();
-        if (name.isEmpty()) {
-            throw new IllegalArgumentException("nameService must not be blank");
+    @PreAuthorize("hasRole('ADMIN')")
+    public CatalogItemDto create(CatalogItemRequest request) {
+        String name = request.name().trim();
+        if (repository.existsByNameServiceIgnoreCase(name)) {
+            throw duplicate();
         }
-        if (deadline == null || deadline <= 0) {
-            throw new IllegalArgumentException("deadline must be > 0");
-        }
-        if (serviceCatalogRepository.existsByNameServiceIgnoreCase(name)) {
-            throw new IllegalArgumentException("Service name already exists: " + name);
-        }
-
         ServiceCatalogEntity entity = new ServiceCatalogEntity();
-        entity.setNameService(name);
-        entity.setDescription(description);
-        entity.setDeadline(deadline);
-        return serviceCatalogRepository.save(entity);
+        apply(entity, request, name);
+        entity.setActive(true);
+        return CatalogItemMapper.toDto(repository.save(entity));
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public List<ServiceCatalogEntity> listAll() {
-        return serviceCatalogRepository.findAll();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public ServiceCatalogEntity getById(Long id) {
-        if (id == null) {
-            throw new IllegalArgumentException("id must not be null");
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public CatalogItemDto update(Long id, CatalogItemRequest request) {
+        ServiceCatalogEntity entity = repository.findById(id).orElseThrow(() -> notFound(id));
+        String name = request.name().trim();
+        if (repository.existsByNameServiceIgnoreCaseAndIdNot(name, id)) {
+            throw duplicate();
         }
-        return serviceCatalogRepository.findById(id)
-            .orElseThrow(() -> new IllegalArgumentException("Service not found: " + id));
+        apply(entity, request, name);
+        return CatalogItemMapper.toDto(entity);
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public void deactivate(Long id) {
+        repository.findById(id).orElseThrow(() -> notFound(id)).setActive(false);
+    }
+
+    private void apply(ServiceCatalogEntity entity, CatalogItemRequest request, String name) {
+        entity.setNameService(name);
+        entity.setDescription(request.description());
+        entity.setDeadline(request.deadlineHours());
+    }
+
+    private NotFoundException notFound(Long id) {
+        return new NotFoundException("Catalog item not found: " + id);
+    }
+
+    private ConflictException duplicate() {
+        return new ConflictException("SERVICE_NAME_EXISTS", "Service name already exists");
     }
 }
