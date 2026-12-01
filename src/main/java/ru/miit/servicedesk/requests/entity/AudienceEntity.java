@@ -22,6 +22,9 @@ public class AudienceEntity {
     @Column(name = "number")
     private String number;
 
+    @Column(name = "active", nullable = false)
+    private boolean active = true;
+
     @OneToMany(mappedBy = "audience")
     private Set<RequestEntity> requests = new LinkedHashSet<>();
 
@@ -40,6 +43,9 @@ public class AudienceEntity {
     public void setNumber(String number) {
         this.number = number;
     }
+
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
 
     public Set<RequestEntity> getRequests() {
         return requests;

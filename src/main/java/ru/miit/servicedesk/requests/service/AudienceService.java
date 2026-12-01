@@ -1,10 +1,14 @@
 package ru.miit.servicedesk.requests.service;
 
-import ru.miit.servicedesk.requests.entity.AudienceEntity;
-
-import java.util.List;
-
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import ru.miit.servicedesk.requests.dto.AudienceDto;
+import ru.miit.servicedesk.requests.dto.AudienceRequest;
 
 public interface AudienceService {
-    List<AudienceEntity> listAll();
+    Page<AudienceDto> find(String query, boolean includeInactive, Pageable pageable);
+    AudienceDto getById(Long id);
+    AudienceDto create(AudienceRequest request);
+    AudienceDto update(Long id, AudienceRequest request);
+    void deactivate(Long id);
 }

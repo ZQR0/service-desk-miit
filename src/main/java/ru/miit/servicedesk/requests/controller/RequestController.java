@@ -46,7 +46,7 @@ public class RequestController {
         form.setAuthorId(authorId);
         model.addAttribute("form", form);
         model.addAttribute("services", catalogService.find("", false, Pageable.unpaged()).getContent());
-        model.addAttribute("audiences", audienceService.listAll());
+        model.addAttribute("audiences", audienceService.find("", false, Pageable.unpaged()).getContent());
         return "requests/form";
     }
 
@@ -64,7 +64,7 @@ public class RequestController {
             }
         }
         model.addAttribute("services", catalogService.find("", false, Pageable.unpaged()).getContent());
-        model.addAttribute("audiences", audienceService.listAll());
+        model.addAttribute("audiences", audienceService.find("", false, Pageable.unpaged()).getContent());
         return "requests/form";
     }
 
