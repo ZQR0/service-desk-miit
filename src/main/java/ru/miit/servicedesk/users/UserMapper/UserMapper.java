@@ -1,8 +1,6 @@
 package ru.miit.servicedesk.users.mapper;
 
 import java.util.stream.Stream;
-import org.springframework.security.core.userdetails.UserDetails;
-import ru.miit.servicedesk.security.dto.DefaultUserDetails;
 import ru.miit.servicedesk.users.DepartmentEntity;
 import ru.miit.servicedesk.users.UserEntity;
 import ru.miit.servicedesk.users.dto.UserDto;
@@ -31,12 +29,5 @@ public final class UserMapper {
                 .reduce((left, right) -> left + " " + right)
                 .orElse(user.getLogin());
         return new UserSummaryDto(user.getId(), displayName);
-    }
-
-    public static UserDetails toUserDetails(UserEntity user) {
-        if (user == null) {
-            throw new NullPointerException("User in mapper cannot be null");
-        }
-        return new DefaultUserDetails(user.getLogin(), user.getPasswordHash(), user.getRole().getNameRole());
     }
 }

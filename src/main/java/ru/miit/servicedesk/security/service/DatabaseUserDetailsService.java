@@ -5,7 +5,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.miit.servicedesk.users.mapper.UserMapper;
+import ru.miit.servicedesk.security.AuthenticatedUser;
 import ru.miit.servicedesk.users.UserRepository;
 import ru.miit.servicedesk.users.UserEntity;
 
@@ -21,9 +21,12 @@ public class DatabaseUserDetailsService implements UserDetailsService {
     @Override
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String login) throws UsernameNotFoundException {
-        UserEntity user = userRepository.findByLoginIgnoreCase(login)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-
-        return UserMapper.toUserDetails(user);
+        UserEntity user = userRepository.findByLoginIgnoreCase(login.trim())
+                .orElseThrow(() -> new UsernameNotFoundException("Invalid credentials"));
+        Long departmentId = user.getDepartment() == null ? null : user.getDepartment().getId();
+        return new AuthenticatedUser(
+                user.getId(), user.getLogin(), user.getPasswordHash(),
+                user.getRole().getNameRole(), departmentId
+        );
     }
 }

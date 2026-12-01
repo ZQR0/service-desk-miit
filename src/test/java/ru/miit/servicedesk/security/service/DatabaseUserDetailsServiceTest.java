@@ -28,18 +28,19 @@ class DatabaseUserDetailsServiceTest {
     @Test
     void loadUserByUsernameReturnsMappedUser() {
         RoleEntity role = new RoleEntity();
-        role.setNameRole("ROLE_DISPATCHER");
+        role.setNameRole("DUTY_OFFICER");
         UserEntity user = new UserEntity();
+        user.setId(17L);
         user.setLogin("dispatcher");
         user.setPasswordHash("encoded");
         user.setRole(role);
         when(repository.findByLoginIgnoreCase("dispatcher")).thenReturn(Optional.of(user));
 
-        UserDetails result = service.loadUserByUsername("dispatcher");
+        UserDetails result = service.loadUserByUsername("  dispatcher  ");
 
         assertThat(result.getUsername()).isEqualTo("dispatcher");
         assertThat(result.getPassword()).isEqualTo("encoded");
-        assertThat(result.getAuthorities()).extracting("authority").containsExactly("ROLE_DISPATCHER");
+        assertThat(result.getAuthorities()).extracting("authority").containsExactly("ROLE_DUTY_OFFICER");
     }
 
     @Test
@@ -47,6 +48,6 @@ class DatabaseUserDetailsServiceTest {
         when(repository.findByLoginIgnoreCase("missing")).thenReturn(Optional.empty());
         assertThatExceptionOfType(UsernameNotFoundException.class)
             .isThrownBy(() -> service.loadUserByUsername("missing"))
-            .withMessage("User not found");
+            .withMessage("Invalid credentials");
     }
 }
