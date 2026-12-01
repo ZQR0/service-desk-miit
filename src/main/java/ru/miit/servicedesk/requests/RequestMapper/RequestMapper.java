@@ -7,7 +7,7 @@ import ru.miit.servicedesk.requests.DTO.RequestSummaryDto;
 import ru.miit.servicedesk.requests.entity.AudienceEntity;
 import ru.miit.servicedesk.requests.entity.RequestEntity;
 import ru.miit.servicedesk.requests.entity.RequestStatusEntity;
-import ru.miit.servicedesk.users.UserMapper.UserMapper;
+import ru.miit.servicedesk.users.mapper.UserMapper;
 
 public final class RequestMapper {
 
@@ -34,13 +34,13 @@ public final class RequestMapper {
     public static RequestDetailsDto toDetails(RequestEntity r) {
         return new RequestDetailsDto(
             r.getId(),
-            UserMapper.toShort(r.getAuthor()),
+            UserMapper.toSummary(r.getAuthor()),
             toAudienceShort(r.getAudience()),
             CatalogMapper.toDto(r.getService()),
             toStatusShort(r.getStatus()),
             r.getDescription(),
-            UserMapper.toShort(r.getApprover()),
-            UserMapper.toShort(r.getExecutor()),
+            UserMapper.toSummary(r.getApprover()),
+            UserMapper.toSummary(r.getExecutor()),
             r.getCreatedAt(),
             r.getApproved(),
             r.getRejectReason());

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import ru.miit.servicedesk.catalog.DTO.ServiceCatalogDto;
 import ru.miit.servicedesk.requests.DTO.*;
-import ru.miit.servicedesk.users.DTO.UserSummaryDto;
+import ru.miit.servicedesk.users.dto.UserSummaryDto;
 
 import java.time.OffsetDateTime;
 import java.util.Set;
@@ -55,7 +55,7 @@ class DtoValidationTest {
 
     @Test
     void userSummaryDtoRequiresOnlyId() {
-        assertThat(paths(validator.validate(new UserSummaryDto(null, null, null))))
+        assertThat(paths(validator.validate(new UserSummaryDto(null, null))))
             .containsExactly("id");
     }
 
@@ -105,7 +105,7 @@ class DtoValidationTest {
     private static RequestDetailsDto validDetails() {
         return new RequestDetailsDto(
             1L,
-            new UserSummaryDto(2L, "Иванов Иван Иванович", "ROLE_USER"),
+            new UserSummaryDto(2L, "Иванов Иван Иванович"),
             new AudienceShortDto(3L, "А-101"),
             new ServiceCatalogDto(4L, "Сеть", null, 24),
             new RequestStatusShortDto((short) 1, "PENDING_HEAD"),

@@ -63,7 +63,7 @@ class RequestMapperTest {
         RequestDetailsDto result = RequestMapper.toDetails(request);
 
         assertThat(result.id()).isEqualTo(42L);
-        assertThat(result.author().fullName()).isEqualTo("Иванов Иван Иванович");
+        assertThat(result.author().displayName()).isEqualTo("Иванов Иван Иванович");
         assertThat(result.audience().number()).isEqualTo("А-101");
         assertThat(result.service().nameService()).isEqualTo("Доступ к Wi-Fi");
         assertThat(result.service().deadline()).isEqualTo(12);

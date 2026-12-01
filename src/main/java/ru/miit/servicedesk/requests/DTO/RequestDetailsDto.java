@@ -3,7 +3,7 @@ package ru.miit.servicedesk.requests.DTO;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import ru.miit.servicedesk.catalog.DTO.ServiceCatalogDto;
-import ru.miit.servicedesk.users.DTO.UserSummaryDto;
+import ru.miit.servicedesk.users.dto.UserSummaryDto;
 
 import java.time.OffsetDateTime;
 

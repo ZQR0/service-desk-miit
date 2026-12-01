@@ -1,0 +1,8 @@
+package ru.miit.servicedesk.users.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+public record ChangeOwnPasswordRequest(@NotBlank String currentPassword,
+        @NotBlank @Size(min = 8, max = 72) String newPassword) {
+}
