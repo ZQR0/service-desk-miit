@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.dao.DataIntegrityViolationException;
 import ru.miit.servicedesk.catalog.dto.CatalogItemDto;
 import ru.miit.servicedesk.catalog.dto.CatalogItemRequest;
 import ru.miit.servicedesk.catalog.entity.ServiceCatalogEntity;
@@ -51,7 +52,11 @@ public class CatalogServiceImpl implements CatalogService {
         ServiceCatalogEntity entity = new ServiceCatalogEntity();
         apply(entity, request, name);
         entity.setActive(true);
-        return CatalogItemMapper.toDto(repository.save(entity));
+        try {
+            return CatalogItemMapper.toDto(repository.saveAndFlush(entity));
+        } catch (DataIntegrityViolationException exception) {
+            throw duplicate();
+        }
     }
 
     @Override
@@ -64,6 +69,11 @@ public class CatalogServiceImpl implements CatalogService {
             throw duplicate();
         }
         apply(entity, request, name);
+        try {
+            repository.flush();
+        } catch (DataIntegrityViolationException exception) {
+            throw duplicate();
+        }
         return CatalogItemMapper.toDto(entity);
     }
 

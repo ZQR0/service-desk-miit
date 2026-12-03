@@ -56,7 +56,7 @@ class RequestServiceImplTest {
     }
 
     @Test
-    void createUsesCurrentUserActiveReferencesAndWritesInitialHistory() {
+    void createUsesCurrentUserAllowsOmittedDescriptionAndWritesInitialHistory() {
         UserEntity author = user(11L, "TEACHER", 4L);
         AudienceEntity audience = audience(true);
         ServiceCatalogEntity item = catalog(true);
@@ -72,11 +72,12 @@ class RequestServiceImplTest {
             return entity;
         });
 
-        var result = service.create(new CreateRequestRequest(2L, 3L, "Не работает проектор"));
+        var result = service.create(new CreateRequestRequest(2L, 3L, null));
 
         assertThat(result.id()).isEqualTo(50L);
         assertThat(result.author().id()).isEqualTo(11L);
         assertThat(result.status()).isEqualTo("PENDING_HEAD");
+        assertThat(result.description()).isNull();
         assertThat(result.createdAt()).isEqualTo("2026-12-01T10:00Z");
         assertThat(result.dueAt()).isEqualTo("2026-12-02T10:00Z");
         ArgumentCaptor<RequestStatusHistoryEntity> captor = ArgumentCaptor.forClass(RequestStatusHistoryEntity.class);

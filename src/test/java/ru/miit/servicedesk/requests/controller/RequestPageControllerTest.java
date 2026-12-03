@@ -74,7 +74,7 @@ class RequestPageControllerTest {
                 .thenReturn(new PageImpl<>(List.of()));
         mockMvc.perform(post("/requests").param("description", " "))
                 .andExpect(status().isOk()).andExpect(view().name("requests/form"))
-                .andExpect(model().attributeHasFieldErrors("form", "audienceId", "serviceId", "description"));
+                .andExpect(model().attributeHasFieldErrors("form", "audienceId", "serviceId"));
     }
 
     @Test

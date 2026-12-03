@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import ru.miit.servicedesk.common.PageablePolicy;
+import ru.miit.servicedesk.common.BusinessRuleException;
+import ru.miit.servicedesk.common.ConflictException;
+import ru.miit.servicedesk.common.NotFoundException;
 import ru.miit.servicedesk.users.dto.AdminResetPasswordRequest;
 import ru.miit.servicedesk.users.dto.CreateUserRequest;
 import ru.miit.servicedesk.users.dto.UpdateUserRequest;
@@ -51,7 +54,9 @@ public class UserPageController {
     @PostMapping("/users")
     String create(@Valid @ModelAttribute("form") CreateUserRequest form, BindingResult binding, Model model) {
         if (!binding.hasErrors()) try { users.create(form); return "redirect:/admin/users"; }
-        catch (RuntimeException exception) { binding.reject("user.create", exception.getMessage()); }
+        catch (ConflictException | BusinessRuleException | NotFoundException exception) {
+            binding.reject("user.create", exception.getMessage());
+        }
         references(model); model.addAttribute("edit", false); return "admin/users/form";
     }
 
@@ -66,7 +71,9 @@ public class UserPageController {
     String update(@PathVariable Long id, @Valid @ModelAttribute("form") UpdateUserRequest form,
             BindingResult binding, Model model) {
         if (!binding.hasErrors()) try { users.update(id, form); return "redirect:/admin/users"; }
-        catch (RuntimeException exception) { binding.reject("user.update", exception.getMessage()); }
+        catch (ConflictException | BusinessRuleException | NotFoundException exception) {
+            binding.reject("user.update", exception.getMessage());
+        }
         model.addAttribute("user", users.getById(id)); model.addAttribute("edit", true); references(model); return "admin/users/form";
     }
 

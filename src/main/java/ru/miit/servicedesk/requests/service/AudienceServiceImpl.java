@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.dao.DataIntegrityViolationException;
 import ru.miit.servicedesk.common.ConflictException;
 import ru.miit.servicedesk.common.NotFoundException;
 import ru.miit.servicedesk.requests.dto.AudienceDto;
@@ -39,13 +40,17 @@ public class AudienceServiceImpl implements AudienceService{
         String number = request.number().trim();
         if (audienceRepository.existsByNumberIgnoreCase(number)) throw duplicate();
         AudienceEntity entity = new AudienceEntity(); entity.setNumber(number); entity.setActive(true);
-        return toDto(audienceRepository.save(entity));
+        try { return toDto(audienceRepository.saveAndFlush(entity)); }
+        catch (DataIntegrityViolationException exception) { throw duplicate(); }
     }
     @Override @Transactional @PreAuthorize("hasRole('ADMIN')") public AudienceDto update(Long id, AudienceRequest request) {
         AudienceEntity entity = audienceRepository.findById(id).orElseThrow(() -> notFound(id));
         String number = request.number().trim();
         if (audienceRepository.existsByNumberIgnoreCaseAndIdNot(number, id)) throw duplicate();
-        entity.setNumber(number); return toDto(entity);
+        entity.setNumber(number);
+        try { audienceRepository.flush(); }
+        catch (DataIntegrityViolationException exception) { throw duplicate(); }
+        return toDto(entity);
     }
     @Override @Transactional @PreAuthorize("hasRole('ADMIN')") public void deactivate(Long id) {
         audienceRepository.findById(id).orElseThrow(() -> notFound(id)).setActive(false);

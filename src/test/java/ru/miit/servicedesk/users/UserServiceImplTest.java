@@ -16,6 +16,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import ru.miit.servicedesk.common.BusinessRuleException;
@@ -44,6 +45,16 @@ class UserServiceImplTest {
     }
 
     @Test
+    void administrativeMethodsHaveServiceLevelRoleGuard() throws Exception {
+        for (String method : new String[]{"create", "getById", "find", "update", "adminResetPassword"}) {
+            var candidate = java.util.Arrays.stream(UserServiceImpl.class.getMethods())
+                    .filter(value -> value.getName().equals(method)).findFirst().orElseThrow();
+            assertThat(candidate.getAnnotation(PreAuthorize.class))
+                    .extracting(PreAuthorize::value).isEqualTo("hasRole('ADMIN')");
+        }
+    }
+
+    @Test
     void createsUserWithNormalizedFieldsAndEncodedPassword() {
         RoleEntity role = role((short) 1, RoleName.TEACHER);
         DepartmentEntity department = UserMapperTest.department();
@@ -51,7 +62,7 @@ class UserServiceImplTest {
         when(roleRepository.findById((short) 1)).thenReturn(Optional.of(role));
         when(departmentRepository.findById(3L)).thenReturn(Optional.of(department));
         when(passwordEncoder.encode("Password123!")).thenReturn("bcrypt");
-        when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> {
+        when(userRepository.saveAndFlush(any(UserEntity.class))).thenAnswer(invocation -> {
             UserEntity user = invocation.getArgument(0);
             user.setId(42L);
             return user;
@@ -66,7 +77,7 @@ class UserServiceImplTest {
         assertThat(created.name()).isEqualTo("Иван");
         assertThat(created.lastName()).isEqualTo("Иванов");
         ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
-        verify(userRepository).save(saved.capture());
+        verify(userRepository).saveAndFlush(saved.capture());
         assertThat(saved.getValue().getPasswordHash()).isEqualTo("bcrypt");
     }
 
@@ -98,7 +109,7 @@ class UserServiceImplTest {
         when(userRepository.existsByLoginIgnoreCase("admin2")).thenReturn(false);
         when(roleRepository.findById((short) 5)).thenReturn(Optional.of(role((short) 5, RoleName.ADMIN)));
         when(passwordEncoder.encode("Password123!")).thenReturn("bcrypt");
-        when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> {
+        when(userRepository.saveAndFlush(any(UserEntity.class))).thenAnswer(invocation -> {
             UserEntity user = invocation.getArgument(0);
             user.setId(9L);
             return user;

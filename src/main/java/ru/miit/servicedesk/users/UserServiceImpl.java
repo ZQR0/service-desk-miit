@@ -8,6 +8,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.miit.servicedesk.common.BusinessRuleException;
@@ -39,6 +41,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public UserDto create(CreateUserRequest request) {
         String login = request.login().trim();
         if (userRepository.existsByLoginIgnoreCase(login)) {
@@ -48,10 +51,15 @@ public class UserServiceImpl implements UserService {
         user.setLogin(login);
         apply(user, request.name(), request.lastName(), request.patronymic(), request.roleId(), request.departmentId());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
-        return UserMapper.toDto(userRepository.save(user));
+        try {
+            return UserMapper.toDto(userRepository.saveAndFlush(user));
+        } catch (DataIntegrityViolationException exception) {
+            throw new ConflictException("LOGIN_ALREADY_EXISTS", "Login is already occupied");
+        }
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public UserDto getById(Long id) {
         return UserMapper.toDto(getRequired(id));
     }
@@ -62,6 +70,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public Page<UserDto> find(String query, Short roleId, Long departmentId, Pageable pageable) {
         String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         Specification<UserEntity> specification = (root, criteriaQuery, builder) -> {
@@ -87,6 +96,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public UserDto update(Long id, UpdateUserRequest request) {
         UserEntity user = getRequired(id);
         RoleEntity newRole = getRole(request.roleId());
@@ -97,11 +107,17 @@ public class UserServiceImpl implements UserService {
             throw new ConflictException("LAST_ADMIN_REQUIRED", "At least one administrator is required");
         }
         apply(user, request.name(), request.lastName(), request.patronymic(), newRole, request.departmentId());
+        try {
+            userRepository.flush();
+        } catch (DataIntegrityViolationException exception) {
+            throw new ConflictException("LAST_ADMIN_REQUIRED", "At least one administrator is required");
+        }
         return UserMapper.toDto(user);
     }
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public void adminResetPassword(Long id, AdminResetPasswordRequest request) {
         getRequired(id).setPasswordHash(passwordEncoder.encode(request.password()));
     }

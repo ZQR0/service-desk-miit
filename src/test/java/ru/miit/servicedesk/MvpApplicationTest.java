@@ -21,14 +21,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import ru.miit.servicedesk.catalog.controller.AdminCatalogPageController;
 import ru.miit.servicedesk.catalog.controller.CatalogPageController;
+import ru.miit.servicedesk.catalog.dto.CatalogItemDto;
 import ru.miit.servicedesk.catalog.service.CatalogService;
+import ru.miit.servicedesk.common.NotFoundException;
 import ru.miit.servicedesk.requests.controller.AdminAudiencePageController;
 import ru.miit.servicedesk.requests.controller.RequestPageController;
 import ru.miit.servicedesk.requests.dto.CreateRequestRequest;
+import ru.miit.servicedesk.requests.dto.AudienceDto;
 import ru.miit.servicedesk.requests.dto.RequestDto;
 import ru.miit.servicedesk.requests.service.AudienceService;
 import ru.miit.servicedesk.requests.service.RequestService;
@@ -41,6 +45,7 @@ import ru.miit.servicedesk.security.CurrentUser;
 import ru.miit.servicedesk.users.UserPageController;
 import ru.miit.servicedesk.users.UserRepository;
 import ru.miit.servicedesk.users.UserService;
+import ru.miit.servicedesk.users.dto.UserDto;
 import ru.miit.servicedesk.web.HomeController;
 import ru.miit.servicedesk.web.NavigationModelAdvice;
 import ru.miit.servicedesk.web.ProfilePageController;
@@ -96,6 +101,24 @@ class MvpApplicationTest {
     }
 
     @Test
+    void adminListPagesRenderWithPagination() throws Exception {
+        var catalogPage = new PageImpl<CatalogItemDto>(List.of(), PageRequest.of(0, 20), 21);
+        var audiencePage = new PageImpl<AudienceDto>(List.of(), PageRequest.of(0, 20), 21);
+        var userPage = new PageImpl<UserDto>(List.of(), PageRequest.of(0, 20), 21);
+        when(catalog.find(any(), any(Boolean.class), any())).thenReturn(catalogPage);
+        when(audiences.find(any(), any(Boolean.class), any())).thenReturn(audiencePage);
+        when(users.find(any(), any(), any(), any())).thenReturn(userPage);
+        when(users.listRoles()).thenReturn(List.of());
+        when(users.listDepartments()).thenReturn(List.of());
+
+        for (String path : new String[]{"/admin/users", "/admin/catalog", "/admin/audiences"}) {
+            mockMvc.perform(get(path).with(user("admin").roles("ADMIN")))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(org.hamcrest.Matchers.containsString("Далее")));
+        }
+    }
+
+    @Test
     void createRequestRequiresCsrfAndNeverAcceptsAuthorId() throws Exception {
         mockMvc.perform(post("/requests").with(user("teacher").roles("TEACHER"))
                         .param("audienceId", "2").param("serviceId", "3").param("description", "Нет сети"))
@@ -105,6 +128,15 @@ class MvpApplicationTest {
                         .param("audienceId", "2").param("serviceId", "3")
                         .param("description", "Нет сети").param("authorId", "999"))
                 .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    void missingBrowserResourceRendersHtml404InsteadOfJson() throws Exception {
+        when(requests.getById(999L)).thenThrow(new NotFoundException("Заявка не найдена"));
+        mockMvc.perform(get("/requests/999").with(user("teacher").roles("TEACHER")))
+                .andExpect(status().isNotFound())
+                .andExpect(view().name("error/404"))
+                .andExpect(content().contentTypeCompatibleWith("text/html"));
     }
 
     private static RequestDto dto() {

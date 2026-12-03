@@ -70,7 +70,8 @@ public class RequestServiceImpl implements RequestService {
         entity.setAudience(audience);
         entity.setService(service);
         entity.setStatus(status);
-        entity.setDescription(input.description().trim());
+        entity.setDescription(input.description() == null || input.description().isBlank()
+                ? null : input.description().trim());
         entity.setCreatedAt(now);
         entity.setDeadlineHoursSnapshot(service.getDeadline());
         entity.setDueAt(now.plusHours(service.getDeadline()));

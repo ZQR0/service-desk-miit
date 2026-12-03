@@ -59,14 +59,14 @@ class RequestRestControllerTest {
     }
 
     @Test
-    void createRejectsMissingReferencesAndBlankDescription() throws Exception {
+    void createRejectsMissingReferencesButAllowsOmittedDescription() throws Exception {
         mockMvc.perform(post("/api/v1/requests").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"description\":\" \"}"))
+                        .content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.fieldErrors.audienceId").exists())
                 .andExpect(jsonPath("$.fieldErrors.serviceId").exists())
-                .andExpect(jsonPath("$.fieldErrors.description").exists());
+                .andExpect(jsonPath("$.fieldErrors.description").doesNotExist());
     }
 
     private static RequestDto dto(Long id) {
