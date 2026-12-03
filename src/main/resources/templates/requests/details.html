@@ -1,151 +1,20 @@
 <!DOCTYPE html>
-<html lang="ru" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="'Заявка №' + ${req.id}">Заявка</title>
-    <link rel="stylesheet" th:href="@{/css/request-details.css}">
-</head>
-<body th:with="s=${req.status.name}">
-
-<header class="topbar">
-    <div class="topbar__inner">
-        <div class="brand"><span class="brand__logo"></span>Сервис-деск</div>
-        <nav class="nav">
-            <a href="#">Каталог</a>
-            <a class="active" th:href="@{/requests/by-author-id(authorId=${req.author.id})}">Мои заявки</a>
-            <a href="#">Профиль</a>
-        </nav>
-    </div>
-</header>
-
-<main class="page">
-    <div class="crumbs">
-        <a th:href="@{/requests/by-author-id(authorId=${req.author.id})}">Мои заявки</a> / Заявка №<span th:text="${req.id}"></span>
-    </div>
-
-    <div class="title-row">
-        <h1>Заявка №<span th:text="${req.id}"></span></h1>
-        <span class="badge" th:classappend="'badge--' + ${#strings.toLowerCase(s)}"
-              th:text="#{${'status.' + s}}"></span>
-    </div>
-    <p class="muted" th:text="'Создана ' + ${#temporals.format(req.createdAt, 'dd.MM.yyyy, HH:mm')}"></p>
-
-    <div class="grid">
-
-        <!-- Левая колонка -->
-        <div class="col">
-            <section class="card service">
-                <div class="service__icon">🖥</div>
-                <div>
-                    <div class="card__label">Услуга</div>
-                    <div class="service__name" th:text="${req.service.nameService}"></div>
-                    <div class="muted" style="margin:0" th:text="'Срок: до ' + ${req.service.deadline} + ' ч'"></div>
-                </div>
-            </section>
-
-            <section class="card">
-                <div class="card__label">Описание заявки</div>
-                <div class="text" th:text="${req.description} ?: '—'"></div>
-            </section>
-
-            <section class="card reject" th:if="${req.rejectReason != null}">
-                <div class="card__label">Причина отклонения</div>
-                <div class="text" th:text="${req.rejectReason}"></div>
-            </section>
-
-            <section class="card">
-                <div class="card__label">Ход выполнения</div>
-                <ol class="timeline">
-
-                    <li class="step is-done">
-                        <span class="marker"></span>
-                        <div>
-                            <div class="step__title">Создана</div>
-                            <div class="step__sub"
-                                 th:text="${req.author.fullName} + ' · ' + ${#temporals.format(req.createdAt, 'dd.MM.yyyy, HH:mm')}"></div>
-                        </div>
-                    </li>
-
-                    <!-- Отклонена или отменена: цепочка заканчивается -->
-                    <li class="step" th:if="${s == 'REJECTED' or s == 'CANCELLED'}"
-                        th:classappend="${s == 'REJECTED'} ? 'is-failed' : 'is-cancelled'">
-                        <span class="marker"></span>
-                        <div>
-                            <div class="step__title" th:text="#{${'status.' + s}}"></div>
-                            <div class="step__sub" th:if="${req.approver != null}" th:text="${req.approver.fullName}"></div>
-                        </div>
-                    </li>
-
-                    <!-- Обычный путь -->
-                    <th:block th:unless="${s == 'REJECTED' or s == 'CANCELLED'}">
-                        <li class="step" th:classappend="${s != 'PENDING_HEAD'} ? 'is-done' : 'is-pending'">
-                            <span class="marker"></span>
-                            <div>
-                                <div class="step__title">Согласована</div>
-                                <div class="step__sub" th:text="${req.approver != null} ? ${req.approver.fullName} : 'Ожидает'"></div>
-                            </div>
-                        </li>
-                        <li class="step"
-                            th:classappend="${s == 'IN_PROGRESS'} ? 'is-current' : (${s == 'DONE'} ? 'is-done' : 'is-pending')">
-                            <span class="marker"></span>
-                            <div>
-                                <div class="step__title">В работе</div>
-                                <div class="step__sub"
-                                     th:text="${req.executor != null} ? 'Исполнитель: ' + ${req.executor.fullName} : 'Ожидает'"></div>
-                            </div>
-                        </li>
-                        <li class="step" th:classappend="${s == 'DONE'} ? 'is-done' : 'is-pending'">
-                            <span class="marker"></span>
-                            <div>
-                                <div class="step__title">Выполнено</div>
-                                <div class="step__sub" th:unless="${s == 'DONE'}">Ожидает</div>
-                            </div>
-                        </li>
-                    </th:block>
-
-                </ol>
-            </section>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Заявка №' + ${request.id}, 'requests', ~{::main})}">
+<main>
+    <div class="crumbs"><a th:href="@{/requests}">Заявки</a><span>/</span><span th:text="'№ ' + ${request.id}">№ 1</span></div>
+    <div class="page-heading"><div><p class="eyebrow" th:text="'Создана ' + ${#temporals.format(request.createdAt,'dd.MM.yyyy HH:mm')}">Создана</p><h1 th:text="'Заявка №' + ${request.id}">Заявка</h1></div><span class="badge badge--large" th:classappend="'badge--' + ${#strings.toLowerCase(request.status)}" th:text="#{${'status.' + request.status}}">Статус</span></div>
+    <div class="details-grid">
+        <div class="column-stack">
+            <section class="card service-summary"><div class="service-icon">↗</div><div><p class="card-label">Услуга</p><h2 th:text="${request.serviceName}">Услуга</h2><p class="muted" th:text="'Срок до ' + ${#temporals.format(request.dueAt,'dd.MM.yyyy HH:mm')}">Срок</p></div></section>
+            <section class="card"><p class="card-label">Описание</p><div class="request-text" th:text="${request.description}">Описание</div></section>
+            <section class="card"><p class="card-label">История статусов</p><ol class="timeline">
+                <li th:each="event : ${history}"><span class="timeline__marker"></span><div><strong th:text="#{${'status.' + event.toStatus}}">Статус</strong><p th:text="${event.changedBy.displayName + ' · ' + #temporals.format(event.changedAt,'dd.MM.yyyy HH:mm')}">Пользователь</p><p th:if="${event.reason}" th:text="${event.reason}">Причина</p></div></li>
+            </ol></section>
         </div>
-
-        <!-- Правая колонка -->
-        <aside class="col">
-            <section class="card">
-                <div class="card__label">Участники</div>
-                <div th:replace="~{:: person('Автор', ${req.author})}"></div>
-                <div th:replace="~{:: person('Согласователь', ${req.approver})}"></div>
-                <div th:replace="~{:: person('Исполнитель', ${req.executor})}"></div>
-            </section>
-
-            <section class="card">
-                <div class="card__label">Аудитория</div>
-                <div class="audience" th:text="'Аудитория ' + ${req.audience.number}"></div>
-            </section>
-
-            <button type="button" class="btn btn--primary" th:if="${s == 'REJECTED'}">Изменить и отправить снова</button>
-            <button type="button" class="btn btn--danger" th:if="${s != 'DONE' and s != 'CANCELLED'}">Отменить заявку</button>
+        <aside class="column-stack">
+            <section class="card"><p class="card-label">Участники</p><div class="person-row"><span class="avatar">А</span><div><span>Автор</span><strong th:text="${request.author.displayName}">Автор</strong></div></div><div class="person-row"><span class="avatar">С</span><div><span>Согласователь</span><strong th:text="${request.approver == null ? 'Не назначен' : request.approver.displayName}">—</strong></div></div><div class="person-row"><span class="avatar">И</span><div><span>Исполнитель</span><strong th:text="${request.executor == null ? 'Не назначен' : request.executor.displayName}">—</strong></div></div></section>
+            <section class="card"><p class="card-label">Аудитория</p><h2 th:text="${request.audienceNumber}">А-101</h2></section>
         </aside>
     </div>
 </main>
-
-<!-- Фрагмент: один участник. Вызывается три раза выше -->
-<div class="person" th:fragment="person(label, user)">
-    <th:block th:if="${user != null}" th:with="p=${#strings.arraySplit(user.fullName, ' ')}">
-        <span class="avatar" th:text="${#strings.substring(p[0], 0, 1) + #strings.substring(p[1], 0, 1)}"></span>
-        <div>
-            <div class="label" th:text="${label}"></div>
-            <div class="name" th:text="${user.fullName}"></div>
-            <div class="role" th:text="#{${'role.' + user.roleName}}"></div>
-        </div>
-    </th:block>
-    <th:block th:unless="${user != null}">
-        <span class="avatar avatar--empty"></span>
-        <div>
-            <div class="label" th:text="${label}"></div>
-            <div class="name name--empty">Не назначен</div>
-        </div>
-    </th:block>
-</div>
-
-</body>
 </html>
