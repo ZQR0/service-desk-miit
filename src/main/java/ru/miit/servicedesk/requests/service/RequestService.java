@@ -1,20 +1,15 @@
 package ru.miit.servicedesk.requests.service;
 
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import ru.miit.servicedesk.requests.DTO.RequestDetailsDto;
-import ru.miit.servicedesk.requests.DTO.RequestSummaryDto;
-import ru.miit.servicedesk.requests.entity.RequestEntity;
-
+import ru.miit.servicedesk.requests.dto.CreateRequestRequest;
+import ru.miit.servicedesk.requests.dto.RequestDto;
+import ru.miit.servicedesk.requests.dto.RequestHistoryDto;
 
 public interface RequestService {
-
-    RequestEntity create(Long userId, Long audienceId, Long serviceId, String description);
-
-    RequestDetailsDto getById(Long id);
-
-    Page<RequestSummaryDto> listByAuthor(Long userId, Pageable pageable);
-
-    Page<RequestSummaryDto> listByExecutor(Long executorId, Pageable pageable);
-
+    RequestDto create(CreateRequestRequest request);
+    RequestDto getById(Long id);
+    Page<RequestDto> findVisible(Pageable pageable);
+    List<RequestHistoryDto> getHistory(Long id);
 }

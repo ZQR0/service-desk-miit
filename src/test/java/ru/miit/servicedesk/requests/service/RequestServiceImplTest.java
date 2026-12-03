@@ -1,212 +1,189 @@
 package ru.miit.servicedesk.requests.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import ru.miit.servicedesk.catalog.entity.ServiceCatalogEntity;
 import ru.miit.servicedesk.catalog.repository.ServiceCatalogRepository;
-import ru.miit.servicedesk.requests.DTO.RequestDetailsDto;
-import ru.miit.servicedesk.requests.DTO.RequestSummaryDto;
-import ru.miit.servicedesk.requests.RequestStatus;
+import ru.miit.servicedesk.common.NotFoundException;
+import ru.miit.servicedesk.requests.dto.CreateRequestRequest;
 import ru.miit.servicedesk.requests.entity.AudienceEntity;
 import ru.miit.servicedesk.requests.entity.RequestEntity;
 import ru.miit.servicedesk.requests.entity.RequestStatusEntity;
+import ru.miit.servicedesk.requests.entity.RequestStatusHistoryEntity;
 import ru.miit.servicedesk.requests.repository.AudienceRepository;
 import ru.miit.servicedesk.requests.repository.RequestRepository;
+import ru.miit.servicedesk.requests.repository.RequestStatusHistoryRepository;
 import ru.miit.servicedesk.requests.repository.RequestStatusRepository;
+import ru.miit.servicedesk.security.CurrentUser;
+import ru.miit.servicedesk.users.DepartmentEntity;
 import ru.miit.servicedesk.users.RoleEntity;
 import ru.miit.servicedesk.users.UserEntity;
 import ru.miit.servicedesk.users.UserRepository;
 
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
-import static org.mockito.Mockito.*;
-
 @ExtendWith(MockitoExtension.class)
 class RequestServiceImplTest {
-    @Mock private RequestRepository requestRepository;
-    @Mock private RequestStatusRepository statusRepository;
-    @Mock private UserRepository userRepository;
-    @Mock private AudienceRepository audienceRepository;
-    @Mock private ServiceCatalogRepository catalogRepository;
-    private RequestServiceImpl service;
+    @Mock RequestRepository requests;
+    @Mock RequestStatusRepository statuses;
+    @Mock RequestStatusHistoryRepository history;
+    @Mock UserRepository users;
+    @Mock AudienceRepository audiences;
+    @Mock ServiceCatalogRepository catalog;
+    @Mock CurrentUser currentUser;
+    RequestServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new RequestServiceImpl(requestRepository, statusRepository, userRepository,
-            audienceRepository, catalogRepository);
+        service = new RequestServiceImpl(requests, statuses, history, users, audiences, catalog,
+                currentUser, Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC));
     }
 
     @Test
-    void createResolvesReferencesSetsDeadlineAndSavesRequest() {
-        UserEntity author = user();
-        AudienceEntity audience = audience();
-        ServiceCatalogEntity catalog = catalog();
-        RequestStatusEntity status = status();
-        when(userRepository.findById(1L)).thenReturn(Optional.of(author));
-        when(audienceRepository.findById(2L)).thenReturn(Optional.of(audience));
-        when(catalogRepository.findById(3L)).thenReturn(Optional.of(catalog));
-        when(statusRepository.findByName("PENDING_HEAD")).thenReturn(Optional.of(status));
-        when(requestRepository.save(any(RequestEntity.class))).thenAnswer(invocation -> {
-            RequestEntity request = invocation.getArgument(0);
-            request.setId(50L);
-            return request;
+    void createUsesCurrentUserActiveReferencesAndWritesInitialHistory() {
+        UserEntity author = user(11L, "TEACHER", 4L);
+        AudienceEntity audience = audience(true);
+        ServiceCatalogEntity item = catalog(true);
+        RequestStatusEntity status = status("PENDING_HEAD");
+        when(currentUser.id()).thenReturn(11L);
+        when(users.findDetailedById(11L)).thenReturn(Optional.of(author));
+        when(audiences.findByIdAndActiveTrue(2L)).thenReturn(Optional.of(audience));
+        when(catalog.findByIdAndActiveTrue(3L)).thenReturn(Optional.of(item));
+        when(statuses.findByName("PENDING_HEAD")).thenReturn(Optional.of(status));
+        when(requests.save(any())).thenAnswer(invocation -> {
+            RequestEntity entity = invocation.getArgument(0);
+            entity.setId(50L);
+            return entity;
         });
-        OffsetDateTime before = OffsetDateTime.now(ZoneOffset.UTC);
 
-        RequestEntity result = service.create(1L, 2L, 3L, "description");
+        var result = service.create(new CreateRequestRequest(2L, 3L, "Не работает проектор"));
 
-        OffsetDateTime after = OffsetDateTime.now(ZoneOffset.UTC);
-        assertThat(result.getId()).isEqualTo(50L);
-        assertThat(result.getAuthor()).isSameAs(author);
-        assertThat(result.getAudience()).isSameAs(audience);
-        assertThat(result.getService()).isSameAs(catalog);
-        assertThat(result.getStatus()).isSameAs(status);
-        assertThat(result.getDescription()).isEqualTo("description");
-        assertThat(result.getDeadlineHoursSnapshot()).isEqualTo(24);
-        assertThat(result.getDueAt()).isBetween(before.plusHours(24), after.plusHours(24));
-        verify(statusRepository).findByName(RequestStatus.PENDING_HEAD.name());
-        verify(requestRepository).save(result);
+        assertThat(result.id()).isEqualTo(50L);
+        assertThat(result.author().id()).isEqualTo(11L);
+        assertThat(result.status()).isEqualTo("PENDING_HEAD");
+        assertThat(result.createdAt()).isEqualTo("2026-12-01T10:00Z");
+        assertThat(result.dueAt()).isEqualTo("2026-12-02T10:00Z");
+        ArgumentCaptor<RequestStatusHistoryEntity> captor = ArgumentCaptor.forClass(RequestStatusHistoryEntity.class);
+        verify(history).save(captor.capture());
+        assertThat(captor.getValue().getFromStatus()).isNull();
+        assertThat(captor.getValue().getToStatus()).isSameAs(status);
+        assertThat(captor.getValue().getChangedBy()).isSameAs(author);
+        assertThat(captor.getValue().getChangedAt()).isEqualTo(result.createdAt());
     }
 
     @Test
-    void createFailsWhenAuthorIsMissingAndStopsLookupChain() {
-        when(userRepository.findById(1L)).thenReturn(Optional.empty());
-        assertThatIllegalArgumentException().isThrownBy(() -> service.create(1L, 2L, 3L, "d"))
-            .withMessage("Пользователь не найден");
-        verifyNoInteractions(audienceRepository, catalogRepository, statusRepository, requestRepository);
+    void createRejectsInactiveReferences() {
+        when(currentUser.id()).thenReturn(11L);
+        when(users.findDetailedById(11L)).thenReturn(Optional.of(user(11L, "TEACHER", 4L)));
+        when(audiences.findByIdAndActiveTrue(2L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.create(new CreateRequestRequest(2L, 3L, "Описание")))
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
-    void createFailsWhenAudienceIsMissing() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user()));
-        when(audienceRepository.findById(2L)).thenReturn(Optional.empty());
-        assertThatIllegalArgumentException().isThrownBy(() -> service.create(1L, 2L, 3L, "d"))
-            .withMessage("Аудитория не найдена");
-        verifyNoInteractions(catalogRepository, statusRepository, requestRepository);
+    void teacherSeesOnlyOwnRequests() {
+        assertScope("TEACHER", 11L, 4L);
+        verify(requests).findByAuthor_Id(11L, PageRequest.of(0, 20));
     }
 
     @Test
-    void createFailsWhenCatalogServiceIsMissing() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user()));
-        when(audienceRepository.findById(2L)).thenReturn(Optional.of(audience()));
-        when(catalogRepository.findById(3L)).thenReturn(Optional.empty());
-        assertThatIllegalArgumentException().isThrownBy(() -> service.create(1L, 2L, 3L, "d"))
-            .withMessage("Услуга не найдена");
-        verifyNoInteractions(statusRepository, requestRepository);
+    void departmentRolesSeeRequestsFromTheirDepartment() {
+        assertScope("DEPARTMENT_HEAD", 11L, 4L);
+        assertScope("DEPARTMENT_STAFF", 11L, 4L);
+        verify(requests, times(2)).findByAuthor_Department_Id(4L, PageRequest.of(0, 20));
     }
 
     @Test
-    void createFailsWhenInitialStatusIsNotConfigured() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user()));
-        when(audienceRepository.findById(2L)).thenReturn(Optional.of(audience()));
-        when(catalogRepository.findById(3L)).thenReturn(Optional.of(catalog()));
-        when(statusRepository.findByName("PENDING_HEAD")).thenReturn(Optional.empty());
-        assertThatIllegalArgumentException().isThrownBy(() -> service.create(1L, 2L, 3L, "d"))
-            .withMessage("Ошибка статус не настроен");
-        verifyNoInteractions(requestRepository);
+    void dutyOfficerSeesOnlyAssignedRequests() {
+        assertScope("DUTY_OFFICER", 11L, null);
+        verify(requests).findByExecutor_Id(11L, PageRequest.of(0, 20));
     }
 
     @Test
-    void getByIdMapsFoundRequestToDetails() {
-        RequestEntity request = completeRequest();
-        when(requestRepository.findWithDetailsById(9L)).thenReturn(Optional.of(request));
-
-        RequestDetailsDto result = service.getById(9L);
-
-        assertThat(result.id()).isEqualTo(9L);
-        assertThat(result.audience().number()).isEqualTo("Б-202");
-        assertThat(result.service().nameService()).isEqualTo("Сеть");
+    void adminSeesAllRequests() {
+        assertScope("ADMIN", 11L, null);
+        verify(requests).findAll(PageRequest.of(0, 20));
     }
 
     @Test
-    void getByIdFailsWhenRequestIsMissing() {
-        when(requestRepository.findWithDetailsById(404L)).thenReturn(Optional.empty());
-        assertThatIllegalArgumentException().isThrownBy(() -> service.getById(404L))
-            .withMessage("Заявка не найдена");
+    void inaccessibleRequestLooksMissingAndHistoryUsesSameScope() {
+        when(currentUser.id()).thenReturn(11L);
+        when(currentUser.role()).thenReturn("TEACHER");
+        when(requests.findDetailedById(99L)).thenReturn(Optional.of(request(99L, 12L, 4L, null)));
+
+        assertThatThrownBy(() -> service.getById(99L)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> service.getHistory(99L)).isInstanceOf(NotFoundException.class);
     }
 
-    @Test
-    void listByAuthorMapsPageAndPreservesPageMetadata() {
-        Pageable pageable = PageRequest.of(1, 5);
-        Page<RequestEntity> source = new PageImpl<>(List.of(completeRequest()), pageable, 8);
-        when(requestRepository.findByAuthor_Id(1L, pageable)).thenReturn(source);
-
-        Page<RequestSummaryDto> result = service.listByAuthor(1L, pageable);
-
-        assertThat(result.getTotalElements()).isEqualTo(source.getTotalElements());
-        assertThat(result.getNumber()).isEqualTo(1);
-        assertThat(result.getContent()).singleElement().extracting(RequestSummaryDto::id).isEqualTo(9L);
+    private void assertScope(String role, Long userId, Long departmentId) {
+        var pageable = PageRequest.of(0, 20);
+        when(currentUser.role()).thenReturn(role);
+        if (role.equals("TEACHER")) {
+            when(currentUser.id()).thenReturn(userId);
+            when(requests.findByAuthor_Id(userId, pageable)).thenReturn(new PageImpl<>(List.of()));
+        }
+        if (role.startsWith("DEPARTMENT_")) {
+            when(currentUser.departmentId()).thenReturn(Optional.ofNullable(departmentId));
+            when(requests.findByAuthor_Department_Id(departmentId, pageable)).thenReturn(new PageImpl<>(List.of()));
+        }
+        if (role.equals("DUTY_OFFICER")) {
+            when(currentUser.id()).thenReturn(userId);
+            when(requests.findByExecutor_Id(userId, pageable)).thenReturn(new PageImpl<>(List.of()));
+        }
+        if (role.equals("ADMIN")) when(requests.findAll(pageable)).thenReturn(new PageImpl<>(List.of()));
+        assertThat(service.findVisible(pageable)).isEmpty();
     }
 
-    @Test
-    void listByExecutorMapsRepositoryPage() {
-        Pageable pageable = PageRequest.of(0, 10);
-        when(requestRepository.findByExecutor_Id(7L, pageable))
-            .thenReturn(new PageImpl<>(List.of(completeRequest()), pageable, 1));
-
-        Page<RequestSummaryDto> result = service.listByExecutor(7L, pageable);
-
-        assertThat(result.getContent()).singleElement()
-            .extracting(RequestSummaryDto::statusName).isEqualTo("PENDING_HEAD");
+    private static RequestEntity request(Long id, Long authorId, Long departmentId, Long executorId) {
+        RequestEntity entity = new RequestEntity();
+        entity.setId(id);
+        entity.setAuthor(user(authorId, "TEACHER", departmentId));
+        if (executorId != null) entity.setExecutor(user(executorId, "DUTY_OFFICER", null));
+        entity.setAudience(audience(true)); entity.setService(catalog(true)); entity.setStatus(status("PENDING_HEAD"));
+        entity.setDescription("Описание");
+        entity.setCreatedAt(java.time.OffsetDateTime.parse("2026-12-01T10:00:00Z"));
+        entity.setDueAt(java.time.OffsetDateTime.parse("2026-12-02T10:00:00Z"));
+        entity.setDeadlineHoursSnapshot(24);
+        return entity;
     }
 
-    private static UserEntity user() {
-        RoleEntity role = new RoleEntity();
-        role.setNameRole("ROLE_USER");
-        UserEntity user = new UserEntity();
-        user.setId(1L);
-        user.setLastName("Иванов");
-        user.setName("Иван");
-        user.setPatronymic("Иванович");
-        user.setRole(role);
+    private static UserEntity user(Long id, String roleName, Long departmentId) {
+        RoleEntity role = new RoleEntity(); role.setNameRole(roleName);
+        UserEntity user = new UserEntity(); user.setId(id); user.setLogin("user" + id);
+        user.setName("Иван"); user.setLastName("Иванов"); user.setRole(role);
+        if (departmentId != null) {
+            DepartmentEntity department = new DepartmentEntity(); department.setId(departmentId); user.setDepartment(department);
+        }
         return user;
     }
 
-    private static AudienceEntity audience() {
-        AudienceEntity entity = new AudienceEntity();
-        entity.setId(2L);
-        entity.setNumber("Б-202");
-        return entity;
+    private static AudienceEntity audience(boolean active) {
+        AudienceEntity value = new AudienceEntity(); value.setId(2L); value.setNumber("А-101"); value.setActive(active); return value;
     }
 
-    private static ServiceCatalogEntity catalog() {
-        ServiceCatalogEntity entity = new ServiceCatalogEntity();
-        entity.setId(3L);
-        entity.setNameService("Сеть");
-        entity.setDescription("Доступ к сети");
-        entity.setDeadline(24);
-        return entity;
+    private static ServiceCatalogEntity catalog(boolean active) {
+        ServiceCatalogEntity value = new ServiceCatalogEntity(); value.setId(3L); value.setNameService("Проектор");
+        value.setDeadline(24); value.setActive(active); return value;
     }
 
-    private static RequestStatusEntity status() {
-        RequestStatusEntity status = new RequestStatusEntity();
-        status.setId((short) 1);
-        status.setName("PENDING_HEAD");
-        return status;
-    }
-
-    private static RequestEntity completeRequest() {
-        RequestEntity request = new RequestEntity();
-        request.setId(9L);
-        request.setAuthor(user());
-        request.setAudience(audience());
-        request.setService(catalog());
-        request.setStatus(status());
-        request.setDescription("Нет сети");
-        request.setCreatedAt(OffsetDateTime.of(2026, 2, 3, 4, 5, 0, 0, ZoneOffset.UTC));
-        request.setApproved(false);
-        return request;
+    private static RequestStatusEntity status(String name) {
+        RequestStatusEntity value = new RequestStatusEntity(); value.setId((short) 1); value.setName(name); return value;
     }
 }

@@ -11,10 +11,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import org.hibernate.annotations.CreationTimestamp;
 import ru.miit.servicedesk.catalog.entity.ServiceCatalogEntity;
-import org.springframework.data.annotation.Version;
 import ru.miit.servicedesk.users.UserEntity;
 
 @Entity
@@ -74,6 +74,7 @@ public class RequestEntity {
     private OffsetDateTime dueAt;
 
     public long getVersion() { return version; }
+    public void setVersion(long version) { this.version = version; }
     public OffsetDateTime getDueAt() { return dueAt; }
     public void setDueAt(OffsetDateTime dueAt) { this.dueAt = dueAt; }
     public Integer getDeadlineHoursSnapshot() { return deadlineHoursSnapshot; }

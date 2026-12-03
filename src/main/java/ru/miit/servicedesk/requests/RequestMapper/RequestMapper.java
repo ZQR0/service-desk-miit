@@ -1,48 +1,43 @@
-package ru.miit.servicedesk.requests.RequestMapper;
-import ru.miit.servicedesk.catalog.CatalogMapper.CatalogMapper;
-import ru.miit.servicedesk.requests.DTO.AudienceShortDto;
-import ru.miit.servicedesk.requests.DTO.RequestDetailsDto;
-import ru.miit.servicedesk.requests.DTO.RequestStatusShortDto;
-import ru.miit.servicedesk.requests.DTO.RequestSummaryDto;
-import ru.miit.servicedesk.requests.entity.AudienceEntity;
+package ru.miit.servicedesk.requests.mapper;
+
+import ru.miit.servicedesk.requests.dto.RequestDto;
+import ru.miit.servicedesk.requests.dto.RequestHistoryDto;
 import ru.miit.servicedesk.requests.entity.RequestEntity;
-import ru.miit.servicedesk.requests.entity.RequestStatusEntity;
+import ru.miit.servicedesk.requests.entity.RequestStatusHistoryEntity;
 import ru.miit.servicedesk.users.mapper.UserMapper;
 
 public final class RequestMapper {
-
-    private RequestMapper() {}
-
-    public static AudienceShortDto toAudienceShort(AudienceEntity a) {
-        return new AudienceShortDto(a.getId(), a.getNumber());
+    private RequestMapper() {
     }
 
-    public static RequestStatusShortDto toStatusShort(RequestStatusEntity s) {
-        return new RequestStatusShortDto(s.getId(), s.getName());
+    public static RequestDto toDto(RequestEntity value) {
+        return new RequestDto(
+                value.getId(),
+                UserMapper.toSummary(value.getAuthor()),
+                value.getAudience().getId(),
+                value.getAudience().getNumber(),
+                value.getService().getId(),
+                value.getService().getNameService(),
+                value.getStatus().getName(),
+                value.getDescription(),
+                UserMapper.toSummary(value.getApprover()),
+                UserMapper.toSummary(value.getExecutor()),
+                value.getCreatedAt(),
+                value.getDueAt(),
+                value.getApproved(),
+                value.getRejectReason(),
+                value.getVersion()
+        );
     }
 
-    public static RequestSummaryDto toSummary(RequestEntity r) {
-        return new RequestSummaryDto(
-            r.getId(),
-            r.getAudience().getNumber(),
-            r.getService().getNameService(),
-            r.getStatus().getName(),
-            r.getDescription(),
-            r.getCreatedAt());
-    }
-
-    public static RequestDetailsDto toDetails(RequestEntity r) {
-        return new RequestDetailsDto(
-            r.getId(),
-            UserMapper.toSummary(r.getAuthor()),
-            toAudienceShort(r.getAudience()),
-            CatalogMapper.toDto(r.getService()),
-            toStatusShort(r.getStatus()),
-            r.getDescription(),
-            UserMapper.toSummary(r.getApprover()),
-            UserMapper.toSummary(r.getExecutor()),
-            r.getCreatedAt(),
-            r.getApproved(),
-            r.getRejectReason());
+    public static RequestHistoryDto toHistoryDto(RequestStatusHistoryEntity value) {
+        return new RequestHistoryDto(
+                value.getId(),
+                value.getFromStatus() == null ? null : value.getFromStatus().getName(),
+                value.getToStatus().getName(),
+                UserMapper.toSummary(value.getChangedBy()),
+                value.getChangedAt(),
+                value.getReason()
+        );
     }
 }

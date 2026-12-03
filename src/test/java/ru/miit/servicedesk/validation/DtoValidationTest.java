@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import ru.miit.servicedesk.catalog.DTO.ServiceCatalogDto;
 import ru.miit.servicedesk.requests.DTO.*;
+import ru.miit.servicedesk.requests.dto.CreateRequestRequest;
 import ru.miit.servicedesk.users.dto.UserSummaryDto;
 
 import java.time.OffsetDateTime;
