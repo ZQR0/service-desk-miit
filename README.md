@@ -1,215 +1,87 @@
-# Service Desk
+# Service Desk МИИТ
 
-Учебный Service Desk для работы с заявками, каталогом услуг и процессом согласования.
+MVP системы обработки заявок: единый серверный интерфейс, REST API, сессионная аутентификация и разграничение данных по ролям.
 
-Стек: Java 21, Spring Boot 3.5.7, Gradle, PostgreSQL 18, Redis 7, Flyway, Spring Data JPA,
-Spring Security Form Login, Docker и Docker Compose.
+Стек: Java 21, Spring Boot 3.5, Thymeleaf, Spring Security, PostgreSQL, Flyway, Redis, Gradle и Docker Compose.
 
-> Проект учебный и намеренно не завершён. Часть сервисов описана только интерфейсами.
-> Это не ошибка сборки: недостающие реализации команда должна добавить самостоятельно.
+## Что входит в MVP
 
-Подробный план развития по модулям, примеры кода и целевой REST API находятся в [Docs](Docs/README.md).
+- вход и выход через Spring Security Form Login, CSRF для всех изменений;
+- каталог активных услуг и аудиторий;
+- создание заявки только от имени текущего пользователя;
+- список, детали и история заявки с ролевой областью видимости;
+- профиль и смена собственного пароля;
+- администрирование пользователей, ролей, подразделений, услуг и аудиторий;
+- REST API `/api/v1` со стабильными ошибками и пагинацией.
 
-## Профили Spring Boot
+Dashboard, workflow-переходы, уведомления и чек-листы намеренно отложены и не входят в MVP.
 
-В проекте есть два профиля:
+## Роли и видимость заявок
 
-| Профиль | Для чего | PostgreSQL | Redis |
-| --- | --- | --- | --- |
-| `local` | Запуск из IDE, Gradle или JAR на компьютере | `localhost:5432` | `localhost:6379` |
-| `docker` | Запуск приложения в Docker Compose | `postgres:5432` | `redis:6379` |
+| Роль | Видимые заявки |
+| --- | --- |
+| `TEACHER` | только созданные пользователем |
+| `DEPARTMENT_HEAD` | заявки авторов своего подразделения |
+| `DEPARTMENT_STAFF` | заявки авторов своего подразделения |
+| `DUTY_OFFICER` | только назначенные пользователю |
+| `ADMIN` | все заявки и раздел `/admin` |
 
-`local` — профиль по умолчанию. Если профиль не указан, Spring Boot активирует именно его.
+Изменение роли, подразделения или пароля действует со следующего запроса. Удалённая учётная запись и изменённый хеш пароля завершают действующую сессию.
 
-Compose автоматически передаёт контейнеру приложения `SPRING_PROFILES_ACTIVE=docker`.
-Вручную включать `docker` при запуске с хоста обычно не нужно: имена `postgres` и `redis` доступны
-именно внутри Docker-сети.
-
-## Быстрый запуск в Docker
-
-Это основной сценарий запуска всего проекта.
-
-### Требования
-
-- Docker;
-- Docker Compose v2 — команда `docker compose`.
-
-Локально устанавливать Java и Gradle для этого сценария не нужно: они есть на build-этапе `Dockerfile`.
-
-### 1. Подготовьте настройки
+## Быстрый запуск
 
 ```bash
 cp .env.example .env
+docker compose --profile app up -d --build
 ```
 
-В `.env.example` заданы учебные значения:
+Приложение откроется на <http://localhost:8080/login>. Миграции создают учебные аккаунты с общим локальным паролем `ServiceDesk2026!`:
 
-```dotenv
-DB_NAME=servicedesk
-DB_USER=servicedesk
-DB_PASSWORD=servicedesk
-```
+| Логин | Роль |
+| --- | --- |
+| `teacher1`, `teacher2` | преподаватель |
+| `head1` | руководитель подразделения |
+| `staff1` | сотрудник подразделения |
+| `duty1` | дежурный специалист |
+| `admin` | администратор |
 
-Вне локальной учебной среды обязательно замените пароль.
+Пароль предназначен только для локального учебного окружения. После первого входа его можно изменить в профиле; администратор может сбросить пароль другого пользователя.
 
-### 2. Соберите и запустите проект
-
-Из корневого каталога выполните:
+Остановка без удаления данных:
 
 ```bash
-docker compose up -d --build app
+docker compose --profile app down
 ```
 
-Команда:
+Не добавляйте `-v`, если данные PostgreSQL нужно сохранить.
 
-1. соберёт Spring Boot JAR внутри Docker;
-2. создаст образ `app`;
-3. запустит PostgreSQL и Redis;
-4. дождётся их готовности через healthcheck;
-5. запустит приложение с профилем `docker`;
-6. применит Flyway-миграции.
-
-После запуска:
-
-- приложение: <http://localhost:8080>;
-- форма Spring Security: <http://localhost:8080/login>;
-- PostgreSQL: `localhost:5432`;
-- Redis: `localhost:6379`.
-
-### 3. Проверьте запуск
+## Локальная разработка
 
 ```bash
-docker compose ps
-docker compose logs -f app
-```
-
-Выход из просмотра логов — `Ctrl+C`. Контейнеры при этом продолжат работу.
-
-После изменения исходного кода пересоберите образ той же командой:
-
-```bash
-docker compose up -d --build app
-```
-
-### 4. Остановите проект
-
-```bash
-docker compose down
-```
-
-Эта команда сохраняет том `pgdata` с данными PostgreSQL. Для полного сброса базы:
-
-```bash
-docker compose down -v
-```
-
-> Внимание: `docker compose down -v` безвозвратно удаляет все локальные данные PostgreSQL.
-
-## Локальный запуск с профилем `local`
-
-Этот сценарий удобен для разработки: PostgreSQL и Redis работают в Docker, Spring Boot — на компьютере.
-
-Потребуются Java 21, Docker и Docker Compose. Отдельно устанавливать Gradle не нужно.
-
-### 1. Запустите инфраструктуру
-
-```bash
-cp .env.example .env
 docker compose up -d postgres redis
-```
-
-### 2. Запустите Spring Boot
-
-macOS/Linux:
-
-```bash
-./gradlew bootRun --args='--spring.profiles.active=local'
-```
-
-Windows:
-
-```bat
-gradlew.bat bootRun --args="--spring.profiles.active=local"
-```
-
-Так как `local` — профиль по умолчанию, можно запустить короче:
-
-```bash
 ./gradlew bootRun
 ```
 
-В IDE запустите `ServiceDeskApplication.main()`. Профиль можно задать через:
+Профиль `local` используется по умолчанию. Настройки можно переопределить переменными `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`.
 
-- program arguments: `--spring.profiles.active=local`;
-- environment variable: `SPRING_PROFILES_ACTIVE=local`;
-- либо не задавать его и использовать `local` по умолчанию.
+## Основные browser routes
 
-### Запуск собранного JAR
+- `/login` — вход;
+- `/requests`, `/requests/new`, `/requests/{id}` — заявки;
+- `/catalog` — каталог услуг;
+- `/profile`, `/profile/password` — профиль;
+- `/admin` — управление, только `ADMIN`.
 
-```bash
-./gradlew clean bootJar
-java -jar build/libs/service-desk-0.0.1-SNAPSHOT.jar --spring.profiles.active=local
-```
+## REST и CSRF
 
-## Запуск с профилем `docker`
+API использует ту же HTTP-сессию. Получить CSRF cookie/token можно через `GET /api/v1/auth/csrf`, затем передавать токен в заголовке `X-XSRF-TOKEN` для POST/PATCH/PUT/DELETE. Текущий пользователь: `GET /api/v1/auth/me`.
 
-Штатный способ запуска этого профиля:
+Полный контракт: [Docs/09-rest-api.md](Docs/09-rest-api.md).
 
-```bash
-docker compose up -d --build app
-```
-
-Профиль включается переменной `SPRING_PROFILES_ACTIVE=docker`, заданной в `docker-compose.yml`.
-
-Для отладочного запуска профиля `docker` с хоста нужно переопределить Docker-имена на `localhost`:
-
-```bash
-docker compose up -d postgres redis
-DB_HOST=localhost REDIS_HOST=localhost \
-  ./gradlew bootRun --args='--spring.profiles.active=docker'
-```
-
-## Переменные окружения
-
-| Переменная | Значение по умолчанию | Назначение |
-| --- | --- | --- |
-| `SPRING_PROFILES_ACTIVE` | `local` | Активный Spring-профиль |
-| `DB_HOST` | `localhost` / `postgres` | Хост PostgreSQL, зависит от профиля |
-| `DB_PORT` | `5432` | Порт PostgreSQL |
-| `DB_NAME` | `servicedesk` | Имя базы |
-| `DB_USER` | `servicedesk` | Пользователь PostgreSQL |
-| `DB_PASSWORD` | `servicedesk` | Пароль PostgreSQL |
-| `REDIS_HOST` | `localhost` / `redis` | Хост Redis, зависит от профиля |
-| `REDIS_PORT` | `6379` | Порт Redis |
-
-## База данных и Flyway
-
-`V1__init.sql` создаёт `users`, `role`, `department`, `audience`, `service_catalog`, `request` и `request_status`.
-После миграции Hibernate проверяет схему в режиме `ddl-auto: validate`.
-
-Не изменяйте уже применённую `V1__init.sql` для базы с важными данными. Изменения схемы оформляйте
-новыми Flyway-миграциями, например `V2__add_checklist.sql`.
-
-## Авторизация
-
-`DatabaseUserDetailsService` получает пользователя и его роль из PostgreSQL. В новой базе нет тестовых
-учётных записей. Пароли в `users.password_hash` должны храниться только в виде BCrypt-хеша.
-
-Регистрацию, администрирование пользователей и тестовые данные команде ещё предстоит реализовать.
-
-## Что ещё нужно реализовать
-
-- сервисы работы с заявками, каталогом и пользователями;
-- `workflow`, `checklists`, `dashboard` и `notifications`;
-- MVC/REST-контроллеры;
-- HTML-шаблоны и CSRF-aware формы;
-- разграничение доступа по ролям;
-- управление учётными записями;
-- бизнес-правила согласования;
-- автотесты.
-
-Проверка сборки:
+## Проверка
 
 ```bash
 ./gradlew clean test
 ```
+
+Flyway управляет схемой, Hibernate запускается с `ddl-auto: validate`. Уже применённые миграции не редактируйте — добавляйте новую версию.
