@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Каталог услуг', 'catalog', ~{::main})}">
+<main>
+    <div class="page-heading"><div><p class="eyebrow">Возможности поддержки</p><h1>Каталог услуг</h1><p class="lead">Выберите услугу, чтобы создать обращение.</p></div><a class="btn btn--primary" th:href="@{/requests/new}">Создать заявку</a></div>
+    <form class="search" th:action="@{/catalog}" method="get"><label class="sr-only" for="query">Поиск услуг</label><input id="query" name="query" th:value="${query}" placeholder="Найти услугу"><button class="btn btn--secondary" type="submit">Найти</button></form>
+    <div class="catalog-grid" th:if="${!items.empty}">
+        <article class="card service-card" th:each="item : ${items.content}"><div class="service-icon">↗</div><div><h2 th:text="${item.name}">Услуга</h2><p th:text="${item.description ?: 'Описание пока не добавлено'}">Описание</p><span class="meta" th:text="'Нормативный срок: ' + ${item.deadlineHours} + ' ч'">24 ч</span></div></article>
+    </div>
+    <div th:if="${items.empty}" th:replace="~{fragments/components :: empty('Ничего не найдено', 'Измените поисковый запрос.')}"></div>
+    <div th:replace="~{fragments/components :: pagination(${items}, '/catalog', ${query})}"></div>
+</main>
+</html>

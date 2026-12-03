@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: page('Профиль', 'profile', ~{::main})}">
+<main>
+    <div class="page-heading"><div><p class="eyebrow">Учётная запись</p><h1>Профиль</h1></div><a class="btn btn--secondary" th:href="@{/profile/password}">Сменить пароль</a></div>
+    <section class="card profile-card">
+        <div class="avatar avatar--large" th:text="${#strings.substring(user.lastName,0,1) + #strings.substring(user.name,0,1)}">ИИ</div>
+        <div><h2 th:text="${user.lastName + ' ' + user.name + (user.patronymic == null ? '' : ' ' + user.patronymic)}">Пользователь</h2><p class="muted" th:text="'@' + ${user.login}">@login</p></div>
+        <dl class="details"><div><dt>Роль</dt><dd th:text="#{${'role.' + user.role}}">Роль</dd></div><div><dt>Подразделение</dt><dd th:text="${user.department ?: 'Не указано'}">—</dd></div></dl>
+    </section>
+</main>
+</html>

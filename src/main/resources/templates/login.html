@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Вход · Сервис-деск МИИТ</title><link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="auth-page">
+<main class="auth-card">
+    <div class="brand brand--center"><span class="brand__mark">СД</span><span>Сервис-деск</span></div>
+    <p class="eyebrow">МИИТ · единое окно поддержки</p>
+    <h1>Вход в систему</h1>
+    <p class="alert alert--danger" th:if="${param.error}">Неверный логин или пароль.</p>
+    <p class="alert alert--success" th:if="${param.logout}">Вы вышли из системы.</p>
+    <p class="alert alert--success" th:if="${param.passwordChanged}">Пароль изменён. Войдите снова.</p>
+    <form th:action="@{/login}" method="post" class="form-stack">
+        <label>Логин<input name="username" autocomplete="username" required autofocus></label>
+        <label>Пароль<input type="password" name="password" autocomplete="current-password" required></label>
+        <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <button class="btn btn--primary" type="submit">Войти</button>
+    </form>
+</main>
+</body>
+</html>

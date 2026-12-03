@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" th:fragment="page(title, active, content)">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · Сервис-деск МИИТ'">Сервис-деск МИИТ</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<a class="skip-link" href="#content">К содержанию</a>
+<header class="topbar">
+    <div class="topbar__inner">
+        <a class="brand" th:href="@{/requests}" aria-label="Сервис-деск МИИТ">
+            <span class="brand__mark" aria-hidden="true">СД</span><span>Сервис-деск</span>
+        </a>
+        <nav class="nav" aria-label="Основная навигация">
+            <a th:href="@{/catalog}" th:classappend="${active == 'catalog'} ? 'active'">Каталог</a>
+            <a th:href="@{/requests}" th:classappend="${active == 'requests'} ? 'active'">Заявки</a>
+            <a th:href="@{/profile}" th:classappend="${active == 'profile'} ? 'active'">Профиль</a>
+            <a th:if="${isAdmin}" th:href="@{/admin}" th:classappend="${active == 'admin'} ? 'active'">Управление</a>
+        </nav>
+        <form class="logout" th:action="@{/logout}" method="post">
+            <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <button class="btn btn--ghost btn--small" type="submit">Выйти</button>
+        </form>
+    </div>
+</header>
+<main id="content" class="page" th:replace="${content}"></main>
+</body>
+</html>

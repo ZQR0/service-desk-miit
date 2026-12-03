@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="empty(title, text)" class="empty-state">
+    <div class="empty-state__mark" aria-hidden="true">○</div>
+    <h2 th:text="${title}">Пока пусто</h2>
+    <p th:text="${text}">Данные появятся позже.</p>
+</div>
+<nav th:fragment="pagination(page, path, query)" class="pagination" aria-label="Страницы" th:if="${page.totalPages > 1}">
+    <a th:if="${page.hasPrevious()}" th:href="@{${path}(page=${page.number - 1},query=${query})}">Назад</a>
+    <span th:text="'Страница ' + ${page.number + 1} + ' из ' + ${page.totalPages}"></span>
+    <a th:if="${page.hasNext()}" th:href="@{${path}(page=${page.number + 1},query=${query})}">Далее</a>
+</nav>
+</body>
+</html>
